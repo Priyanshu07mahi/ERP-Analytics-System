@@ -5,7 +5,7 @@
 
 ## 🌐 Live Demo
 
-🔗 https://github.com/Priyanshu07mahi/ERP-Analytics-System/
+🔗 [https://github.com/Priyanshu07mahi/ERP-Analytics-System/](https://priyanshu07mahi.github.io/ERP-Analytics-System/)
 
 ---
 
