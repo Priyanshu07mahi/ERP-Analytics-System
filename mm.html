@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>MM - Procurement</title>
+
+    <script>
+    if(!localStorage.getItem("loggedIn")) {
+        window.location.href = "login.html";
+    }
+    </script>
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+<div class="sidebar">
+    <h2>ERP</h2>
+    <a href="index.html">Home</a>
+    <a href="dashboard.html">Dashboard</a>
+    <a href="sd.html">SD</a>
+    <a href="fi.html">FI</a>
+    <a href="#" onclick="toggleDark()">Dark Mode</a>
+    <a href="#" onclick="logout()">Logout</a>
+</div>
+
+<div class="main">
+
+<div class="dashboard-wrapper">
+
+    <!-- HEADER -->
+    <div class="header">
+        <h1>Procurement Analytics</h1>
+    </div>
+
+    <!-- KPI -->
+    <div class="card-container">
+        <div class="card"><h3>Total Items</h3><p id="totalItems"></p></div>
+        <div class="card"><h3>Total Stock</h3><p id="totalStock"></p></div>
+        <div class="card"><h3>Inventory Value</h3><p id="inventoryValue"></p></div>
+        <div class="card"><h3>Vendors</h3><p id="vendorCount"></p></div>
+    </div>
+
+    <!-- INPUT GRID -->
+    <div class="chart-grid">
+
+        <div class="chart-box">
+            <h3>Add Vendor</h3>
+            <input id="vendorName" placeholder="Vendor Name">
+            <button onclick="addVen()">Add Vendor</button>
+        </div>
+
+        <div class="chart-box">
+            <h3>Select Vendor</h3>
+            <select id="vendorSelect"></select>
+        </div>
+
+    </div>
+
+    <!-- ADD MATERIAL -->
+    <div class="chart-box">
+        <h3>Add Material</h3>
+        <input id="name" placeholder="Material Name">
+        <input id="qty" type="number" placeholder="Quantity">
+        <input id="price" type="number" placeholder="Cost Price per unit">
+        <input id="date" type="date">
+        <button onclick="addMat()">Add Material</button>
+    </div>
+
+    <!-- GRID -->
+    <div class="chart-grid">
+
+        <!-- INSIGHTS -->
+        <div class="chart-box">
+            <h3>Procurement Insights</h3>
+            <div class="insight-box">
+                <ul id="insights"></ul>
+            </div>
+        </div>
+
+        <!-- VENDORS -->
+        <div class="chart-box">
+            <h3>Vendors</h3>
+            <ul id="vendorList"></ul>
+        </div>
+
+    </div>
+
+    <!-- SEARCH -->
+    <div class="card">
+        <input id="search" placeholder="Search materials..." onkeyup="filterTable()">
+    </div>
+
+    <!-- INVENTORY TABLE -->
+    <div class="chart-box">
+        <h3>Inventory</h3>
+        <table id="stockTable">
+            <tr>
+                <th>Material</th>
+                <th>Qty</th>
+                <th>Cost Price</th>
+                <th>Total Value</th>
+                <th>Actions</th>
+            </tr>
+        </table>
+    </div>
+
+</div>
+</div>
+
+<script src="script.js"></script>
+
+<script>
+
+// ================= VENDOR =================
+function addVen() {
+    let v = document.getElementById("vendorName").value.trim();
+    if (!v) return notify("Enter vendor name");
+
+    addVendor(v);
+    document.getElementById("vendorName").value = "";
+    loadVendors();
+}
+
+// Load vendors
+function loadVendors() {
+    let list = document.getElementById("vendorList");
+    let select = document.getElementById("vendorSelect");
+
+    list.innerHTML = "";
+    select.innerHTML = "";
+
+    vendors.forEach(v => {
+        list.innerHTML += `<li>${v}</li>`;
+        select.innerHTML += `<option>${v}</option>`;
+    });
+
+    document.getElementById("vendorCount").innerText = vendors.length;
+}
+
+// ================= ADD MATERIAL =================
+function addMat() {
+    let name = document.getElementById("name").value.trim();
+    let qty = parseInt(document.getElementById("qty").value);
+    let vendor = document.getElementById("vendorSelect").value;
+    let date = getDate("date");
+    let price = parseInt(document.getElementById("price").value);
+
+    if (!name || !qty) return notify("Enter valid material and quantity");
+
+    if (price) setCostPrice(name, price);
+
+    addMaterial(name, qty, vendor, date);
+
+    // Clear inputs
+    document.getElementById("name").value = "";
+    document.getElementById("qty").value = "";
+    document.getElementById("price").value = "";
+    document.getElementById("date").value = "";
+
+    loadStock();
+}
+
+// ================= LOAD STOCK =================
+function loadStock() {
+    let table = document.getElementById("stockTable");
+
+    table.innerHTML = `
+        <tr>
+            <th>Material</th>
+            <th>Qty</th>
+            <th>Cost Price</th>
+            <th>Total Value</th>
+            <th>Actions</th>
+        </tr>
+    `;
+
+    let totalValue = 0;
+    let itemCount = Object.keys(stock).length;
+
+    if (itemCount === 0) {
+        table.innerHTML += `<tr><td colspan="5">No materials added</td></tr>`;
+    }
+
+    for (let item in stock) {
+        let cp = costPrices[item] || 0;
+        let value = cp * stock[item];
+        totalValue += value;
+
+        table.innerHTML += `
+        <tr>
+            <td>${item}</td>
+            <td>${stock[item]}</td>
+            <td>₹${cp}</td>
+            <td>₹${value}</td>
+            <td>
+                <button onclick="inc('${item}')">+</button>
+                <button onclick="dec('${item}')">-</button>
+                <button onclick="delItem('${item}')">x</button>
+            </td>
+        </tr>`;
+    }
+
+    document.getElementById("totalItems").innerText = itemCount;
+    document.getElementById("totalStock").innerText = getTotalStock();
+    document.getElementById("inventoryValue").innerText = "₹" + totalValue;
+
+    generateMMInsights(totalValue, itemCount);
+}
+
+// ================= ACTIONS =================
+function inc(name){
+    stock[name]++;
+    saveAll();
+    loadStock();
+}
+
+function dec(name){
+    if(stock[name] > 1){
+        stock[name]--;
+        saveAll();
+        loadStock();
+    }
+}
+
+function delItem(name){
+    if(confirm("Delete this material?")){
+        delete stock[name];
+        saveAll();
+        loadStock();
+    }
+}
+
+// ================= INSIGHTS =================
+function generateMMInsights(totalValue, itemCount) {
+    let list = document.getElementById("insights");
+    list.innerHTML = "";
+
+    if (totalValue > 100000)
+        list.innerHTML += `<li>High capital locked in inventory</li>`;
+
+    if (itemCount < 3)
+        list.innerHTML += `<li>Low product diversity risk</li>`;
+
+    if (getTotalStock() < 5)
+        list.innerHTML += `<li>Stock level critically low</li>`;
+}
+
+// ================= SEARCH =================
+function filterTable() {
+    let val = document.getElementById("search").value.toLowerCase();
+    let rows = document.querySelectorAll("#stockTable tr");
+
+    rows.forEach((r,i)=>{
+        if(i===0) return;
+        r.style.display = r.innerText.toLowerCase().includes(val) ? "" : "none";
+    });
+}
+
+// ================= LOGOUT =================
+function logout() {
+    localStorage.removeItem("loggedIn");
+    window.location.href = "login.html";
+}
+
+// Init
+loadStock();
+loadVendors();
+
+</script>
+
+</body>
+</html>

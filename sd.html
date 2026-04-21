@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>SD - Sales</title>
+
+    <script>
+    if(!localStorage.getItem("loggedIn")) {
+        window.location.href = "login.html";
+    }
+    </script>
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+<div class="sidebar">
+    <h2>ERP</h2>
+    <a href="index.html">Home</a>
+    <a href="dashboard.html">Dashboard</a>
+    <a href="mm.html">MM</a>
+    <a href="fi.html">FI</a>
+    <a href="#" onclick="toggleDark()">Dark Mode</a>
+    <a href="#" onclick="logout()">Logout</a>
+</div>
+
+<div class="main">
+
+<div class="dashboard-wrapper">
+
+    <!-- HEADER -->
+    <div class="header">
+        <h1>Sales Analytics</h1>
+    </div>
+
+    <!-- KPI -->
+    <div class="card-container">
+        <div class="card"><h3>Total Revenue</h3><p id="revenue"></p></div>
+        <div class="card"><h3>Orders</h3><p id="orders"></p></div>
+        <div class="card"><h3>Top Product</h3><p id="topProduct"></p></div>
+        <div class="card"><h3>Top Customer</h3><p id="topCustomer"></p></div>
+    </div>
+
+    <!-- INPUT GRID -->
+    <div class="chart-grid">
+
+        <div class="chart-box">
+            <h3>Add Customer</h3>
+            <input id="customerName" placeholder="Customer Name">
+            <button onclick="addCust()">Add Customer</button>
+        </div>
+
+        <div class="chart-box">
+            <h3>Select Customer</h3>
+            <select id="customerSelect"></select>
+        </div>
+
+    </div>
+
+    <!-- SELL SECTION -->
+    <div class="chart-box">
+        <h3>Add Product to Cart</h3>
+
+        <select id="productSelect"></select>
+        <input id="qty" type="number" placeholder="Quantity">
+        <input id="sellPrice" type="number" placeholder="Selling Price per unit">
+        <input id="date" type="date">
+
+        <button onclick="addToCart()">Add to Cart</button>
+    </div>
+
+    <!-- 🛒 CART -->
+    <div class="chart-box">
+        <h3>Cart</h3>
+
+        <table id="cartTable">
+            <tr>
+                <th>Product</th>
+                <th>Qty</th>
+                <th>Price</th>
+                <th>Total</th>
+                <th>Action</th>
+            </tr>
+        </table>
+
+        <h4>Total: ₹<span id="cartTotal">0</span></h4>
+
+        <button onclick="completeSale()">Complete Sale</button>
+    </div>
+
+    <!-- GRID -->
+    <div class="chart-grid">
+
+        <div class="chart-box">
+            <h3>Sales Insights</h3>
+            <div class="insight-box">
+                <ul id="insights"></ul>
+            </div>
+        </div>
+
+        <div class="chart-box">
+            <h3>Customers</h3>
+            <ul id="customerList"></ul>
+        </div>
+
+    </div>
+
+    <!-- STOCK -->
+    <div class="chart-box">
+        <h3>Available Stock</h3>
+        <table id="stockTable">
+            <tr>
+                <th>Product</th>
+                <th>Qty</th>
+                <th>Selling Price</th>
+            </tr>
+        </table>
+    </div>
+
+</div>
+</div>
+
+<script src="script.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<script>
+
+// ================= CART =================
+let cart = [];
+
+// Add to cart
+function addToCart() {
+    let name = document.getElementById("productSelect").value;
+    let qty = parseInt(document.getElementById("qty").value);
+    let sp = parseInt(document.getElementById("sellPrice").value);
+
+    if (!name || !qty) return notify("Enter product & qty");
+
+    if (sp) setSellPrice(name, sp);
+
+    let price = sellPrices[name] || 200;
+
+    cart.push({ name, qty, price });
+
+    updateCartUI();
+
+    document.getElementById("qty").value = "";
+    document.getElementById("sellPrice").value = "";
+}
+
+// Update cart UI
+function updateCartUI() {
+    let table = document.getElementById("cartTable");
+    let total = 0;
+
+    table.innerHTML = `
+        <tr>
+            <th>Product</th>
+            <th>Qty</th>
+            <th>Price</th>
+            <th>Total</th>
+            <th>Action</th>
+        </tr>
+    `;
+
+    cart.forEach((item, i) => {
+        let t = item.qty * item.price;
+        total += t;
+
+        table.innerHTML += `
+        <tr>
+            <td>${item.name}</td>
+            <td>${item.qty}</td>
+            <td>₹${item.price}</td>
+            <td>₹${t}</td>
+            <td><button onclick="removeCart(${i})">x</button></td>
+        </tr>`;
+    });
+
+    document.getElementById("cartTotal").innerText = total;
+}
+
+// Remove item
+function removeCart(i) {
+    cart.splice(i, 1);
+    updateCartUI();
+}
+
+// Complete sale
+function completeSale() {
+    if (cart.length === 0) return notify("Cart empty");
+
+    let customer = document.getElementById("customerSelect").value;
+    let date = getDate("date");
+
+    cart.forEach(item => {
+        sellProduct(item.name, item.qty, customer, date);
+    });
+
+    generateInvoice(cart, customer, date); // 🔥 ADVANCED INVOICE
+
+    cart = [];
+    updateCartUI();
+
+    loadStock();
+    loadProducts();
+    loadAnalytics();
+
+    notify("Order completed");
+}
+
+// ================= NORMAL FUNCTIONS =================
+
+function loadProducts() {
+    let select = document.getElementById("productSelect");
+    select.innerHTML = "";
+
+    for (let item in stock) {
+        select.innerHTML += `<option value="${item}">${item}</option>`;
+    }
+}
+
+function loadCustomers() {
+    let list = document.getElementById("customerList");
+    let select = document.getElementById("customerSelect");
+
+    list.innerHTML = "";
+    select.innerHTML = "";
+
+    customers.forEach(c => {
+        list.innerHTML += `<li>${c}</li>`;
+        select.innerHTML += `<option>${c}</option>`;
+    });
+}
+
+function addCust() {
+    let c = document.getElementById("customerName").value.trim();
+    if (!c) return notify("Enter name");
+
+    addCustomer(c);
+    document.getElementById("customerName").value = "";
+    loadCustomers();
+}
+
+function loadStock() {
+    let table = document.getElementById("stockTable");
+
+    table.innerHTML = `
+        <tr>
+            <th>Product</th>
+            <th>Qty</th>
+            <th>Selling Price</th>
+        </tr>
+    `;
+
+    for (let item in stock) {
+        let sp = sellPrices[item] || "-";
+
+        table.innerHTML += `
+        <tr>
+            <td>${item}</td>
+            <td>${stock[item]}</td>
+            <td>${sp !== "-" ? "₹" + sp : "-"}</td>
+        </tr>`;
+    }
+}
+
+function loadAnalytics() {
+    let revenue = 0, orders = 0, customerMap = {};
+
+    transactions.forEach(t => {
+        if (t.type === "Revenue") {
+            revenue += t.amount;
+            orders++;
+            customerMap[t.party] = (customerMap[t.party] || 0) + t.amount;
+        }
+    });
+
+    document.getElementById("revenue").innerText = "₹" + revenue;
+    document.getElementById("orders").innerText = orders;
+    document.getElementById("topProduct").innerText = getTopProduct();
+
+    let topCustomer = Object.entries(customerMap).sort((a,b)=>b[1]-a[1])[0];
+    document.getElementById("topCustomer").innerText = topCustomer ? topCustomer[0] : "N/A";
+
+    let list = document.getElementById("insights");
+    list.innerHTML = "";
+
+    if (revenue > 50000) list.innerHTML += `<li>Strong sales performance</li>`;
+    if (orders < 3) list.innerHTML += `<li>Low sales volume</li>`;
+}
+
+function logout() {
+    localStorage.removeItem("loggedIn");
+    window.location.href = "login.html";
+}
+
+// Init
+loadProducts();
+loadCustomers();
+loadStock();
+loadAnalytics();
+
+</script>
+
+</body>
+</html>

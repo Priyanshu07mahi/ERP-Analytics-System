@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Mini ERP</title>
+
+    <script>
+    if(!localStorage.getItem("loggedIn")) {
+        window.location.href = "login.html";
+    }
+    </script>
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+<div class="sidebar">
+    <h2>ERP</h2>
+    <a href="dashboard.html">Dashboard</a>
+    <a href="mm.html">Procurement</a>
+    <a href="sd.html">Sales</a>
+    <a href="fi.html">Finance</a>
+    <a href="#" onclick="toggleDark()">Dark Mode</a>
+    <a href="#" onclick="logout()">Logout</a>
+</div>
+
+<div class="main">
+
+<div class="dashboard-wrapper">
+
+    <!-- HEADER -->
+    <div class="header">
+        <h1>ERP Business Overview</h1>
+    </div>
+
+    <!-- KPI -->
+    <div class="card-container">
+        <div class="card"><h3>Total Stock</h3><p id="stock"></p></div>
+        <div class="card"><h3>Cash</h3><p id="cash"></p></div>
+        <div class="card"><h3>Profit</h3><p id="profit"></p></div>
+        <div class="card"><h3>Top Product</h3><p id="topProduct"></p></div>
+        <div class="card"><h3>Orders</h3><p id="orders"></p></div>
+        <div class="card"><h3>Today Revenue</h3><p id="today"></p></div>
+    </div>
+
+    <!-- GRID -->
+    <div class="chart-grid">
+
+        <!-- INSIGHTS -->
+        <div class="chart-box">
+            <h3>Quick Insights</h3>
+            <div class="insight-box">
+                <ul id="insights"></ul>
+            </div>
+        </div>
+
+        <!-- MODULE NAV -->
+        <div class="chart-box">
+            <h3>Modules</h3>
+
+            <div class="card-container">
+
+                <div class="card">
+                    <h3>Procurement</h3>
+                    <p>Manage vendors and inventory</p>
+                    <a href="mm.html"><button>Open</button></a>
+                </div>
+
+                <div class="card">
+                    <h3>Sales</h3>
+                    <p>Handle orders and billing</p>
+                    <a href="sd.html"><button>Open</button></a>
+                </div>
+
+                <div class="card">
+                    <h3>Finance</h3>
+                    <p>Track revenue and expenses</p>
+                    <a href="fi.html"><button>Open</button></a>
+                </div>
+
+                <div class="card">
+                    <h3>Analytics</h3>
+                    <p>Advanced dashboards and insights</p>
+                    <a href="dashboard.html"><button>View</button></a>
+                </div>
+
+            </div>
+        </div>
+
+    </div>
+
+</div>
+</div>
+
+<script src="script.js"></script>
+
+<script>
+
+// ================= LOAD STATS =================
+function loadStats() {
+
+    // KPIs
+    document.getElementById("stock").innerText = getTotalStock();
+    document.getElementById("cash").innerText = "₹" + cash;
+    document.getElementById("profit").innerText = "₹" + getProfit();
+    document.getElementById("topProduct").innerText = getTopProduct();
+
+    // Orders + Today Revenue
+    let orders = 0;
+    let todayRevenue = 0;
+    let today = new Date().toISOString().split("T")[0];
+
+    transactions.forEach(t => {
+        if (t.type === "Revenue") {
+            orders++;
+
+            if (t.date && t.date.includes(today)) {
+                todayRevenue += t.amount;
+            }
+        }
+    });
+
+    document.getElementById("orders").innerText = orders;
+    document.getElementById("today").innerText = "₹" + todayRevenue;
+
+    // Insights
+    let list = document.getElementById("insights");
+    list.innerHTML = "";
+
+    let insights = generateInsights();
+
+    if (insights.length === 0) {
+        list.innerHTML = "<li>No insights yet</li>";
+    } else {
+        insights.forEach(i => {
+            list.innerHTML += `<li>${i}</li>`;
+        });
+    }
+}
+
+// ================= LOGOUT =================
+function logout() {
+    localStorage.removeItem("loggedIn");
+    window.location.href = "login.html";
+}
+
+// Init
+loadStats();
+
+</script>
+
+</body>
+</html>

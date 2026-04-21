@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Dashboard</title>
+
+    <script>
+    if(!localStorage.getItem("loggedIn")) {
+        window.location.href = "login.html";
+    }
+    </script>
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+<div class="sidebar">
+    <h2>ERP</h2>
+    <a href="index.html">Home</a>
+    <a href="mm.html">MM</a>
+    <a href="sd.html">SD</a>
+    <a href="fi.html">FI</a>
+    <a href="#" onclick="toggleDark()">Dark Mode</a>
+    <a href="#" onclick="logout()">Logout</a>
+</div>
+
+<div class="main">
+
+<div class="dashboard-wrapper">
+
+    <!-- HEADER -->
+    <div class="header">
+        <h1>Analytics Dashboard</h1>
+
+        <div>
+            <button onclick="exportJSON()">JSON</button>
+            <button onclick="exportCSV()">Excel</button>
+            <button onclick="exportPDF()">PDF</button>
+            <button onclick="resetSystem()">Reset</button>
+        </div>
+    </div>
+
+    <!-- DATE FILTER -->
+    <input type="date" id="dateFilter" onchange="filterByDate()">
+
+    <!-- KPI -->
+    <div class="card-container">
+        <div class="card"><h3>Total Stock</h3><p id="stock"></p></div>
+        <div class="card"><h3>Cash</h3><p id="cash"></p></div>
+        <div class="card"><h3>Profit</h3><p id="profit"></p></div>
+        <div class="card"><h3>Profit %</h3><p id="margin"></p></div>
+        <div class="card"><h3>Top Product</h3><p id="topProduct"></p></div>
+        <div class="card"><h3>Today Revenue</h3><p id="today"></p></div>
+    </div>
+
+    <!-- GRID -->
+    <div class="chart-grid">
+
+        <div class="chart-box">
+            <h3>Revenue vs Expense</h3>
+            <canvas id="barChart"></canvas>
+        </div>
+
+        <div class="chart-box">
+            <h3>Business Insights</h3>
+            <div class="insight-box">
+                <ul id="insights"></ul>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="chart-grid">
+
+        <div class="chart-box">
+            <h3>Sales Trend</h3>
+            <canvas id="lineChart"></canvas>
+        </div>
+
+        <div class="chart-box">
+            <h3>Stock Distribution</h3>
+            <canvas id="pieChart"></canvas>
+        </div>
+
+    </div>
+
+</div>
+</div>
+
+<script src="script.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<script>
+
+let barChart, pieChart, lineChart;
+
+// ================= TODAY REVENUE =================
+function getTodayRevenue(data) {
+    let today = new Date().toISOString().split("T")[0];
+
+    return data
+        .filter(t => t.type === "Revenue" && t.date && t.date.includes(today))
+        .reduce((sum, t) => sum + t.amount, 0);
+}
+
+// ================= LOAD DASHBOARD =================
+function loadDashboard(data = transactions) {
+
+    // 🔥 USE FILTERED DATA
+    let revenue = 0, expense = 0;
+
+    data.forEach(t => {
+        if (t.type === "Revenue") revenue += t.amount;
+        if (t.type === "Expense") expense += t.amount;
+    });
+
+    let profit = revenue - expense;
+    let margin = revenue ? ((profit / revenue) * 100).toFixed(1) : 0;
+
+    document.getElementById("stock").innerText = getTotalStock();
+    document.getElementById("cash").innerText = "₹" + cash;
+    document.getElementById("profit").innerText = "₹" + profit;
+    document.getElementById("margin").innerText = margin + "%";
+    document.getElementById("topProduct").innerText = getTopProduct();
+    document.getElementById("today").innerText = "₹" + getTodayRevenue(data);
+
+    // ================= INSIGHTS =================
+    let insightList = document.getElementById("insights");
+    insightList.innerHTML = "";
+
+    generateInsights().forEach(i => {
+        insightList.innerHTML += `<li>${i}</li>`;
+    });
+
+    // Destroy charts safely
+    if (barChart) barChart.destroy();
+    if (pieChart) pieChart.destroy();
+    if (lineChart) lineChart.destroy();
+
+    // ================= BAR =================
+    barChart = new Chart(document.getElementById("barChart"), {
+        type: "bar",
+        data: {
+            labels: ["Revenue","Expense"],
+            datasets: [{
+                data: [revenue, expense],
+                backgroundColor: ["#22c55e","#ef4444"],
+                borderRadius: 8
+            }]
+        },
+        options: {
+            plugins: { legend: { display: false } }
+        }
+    });
+
+    // ================= LINE =================
+    let map = {};
+    data.forEach(t => {
+        if (t.type === "Revenue") {
+            map[t.date] = (map[t.date] || 0) + t.amount;
+        }
+    });
+
+    let labels = Object.keys(map).sort();
+    let values = labels.map(d => map[d]);
+
+    if (labels.length === 0) {
+        labels = ["No Data"];
+        values = [0];
+    }
+
+    lineChart = new Chart(document.getElementById("lineChart"), {
+        type: "line",
+        data: {
+            labels: labels,
+            datasets: [{
+                label: "Revenue",
+                data: values,
+                borderColor: "#2563eb",
+                tension: 0.3
+            }]
+        }
+    });
+
+    // ================= PIE =================
+    let sLabels = Object.keys(stock);
+    let sValues = Object.values(stock);
+
+    if (sLabels.length === 0) {
+        sLabels = ["No Data"];
+        sValues = [1];
+    }
+
+    pieChart = new Chart(document.getElementById("pieChart"), {
+        type: "pie",
+        data: {
+            labels: sLabels,
+            datasets: [{
+                data: sValues,
+                backgroundColor: [
+                    "#2563eb","#22c55e","#f59e0b",
+                    "#ef4444","#8b5cf6","#14b8a6"
+                ]
+            }]
+        }
+    });
+}
+
+// ================= FILTER =================
+function filterByDate() {
+    let date = document.getElementById("dateFilter").value;
+
+    if (!date) {
+        loadDashboard(transactions);
+        return;
+    }
+
+    let filtered = transactions.filter(t =>
+        t.date && t.date.includes(date)
+    );
+
+    loadDashboard(filtered);
+}
+
+// ================= LOGOUT =================
+function logout() {
+    localStorage.removeItem("loggedIn");
+    window.location.href = "login.html";
+}
+
+// Init
+loadDashboard();
+
+</script>
+
+</body>
+</html>

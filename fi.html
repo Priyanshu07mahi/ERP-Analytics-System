@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>FI - Finance</title>
+
+    <script>
+    if(!localStorage.getItem("loggedIn")) {
+        window.location.href = "login.html";
+    }
+    </script>
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+<div class="sidebar">
+    <h2>ERP</h2>
+    <a href="index.html">Home</a>
+    <a href="dashboard.html">Dashboard</a>
+    <a href="mm.html">MM</a>
+    <a href="sd.html">SD</a>
+    <a href="#" onclick="toggleDark()">Dark Mode</a>
+    <a href="#" onclick="logout()">Logout</a>
+</div>
+
+<div class="main">
+
+<div class="dashboard-wrapper">
+
+    <!-- HEADER -->
+    <div class="header">
+        <h1>Finance Analytics</h1>
+    </div>
+
+    <!-- KPI -->
+    <div class="card-container">
+        <div class="card"><h3>Cash</h3><p id="cash"></p></div>
+        <div class="card"><h3>Revenue</h3><p id="revenue"></p></div>
+        <div class="card"><h3>Expense</h3><p id="expense"></p></div>
+        <div class="card"><h3>Profit</h3><p id="profit"></p></div>
+    </div>
+
+    <!-- FILTERS -->
+    <div class="card">
+        <h3>Filters</h3>
+        <input id="search" placeholder="Search transactions..." onkeyup="filterTable()">
+        <input type="date" id="dateFilter" onchange="filterByDate()">
+    </div>
+
+    <!-- GRID -->
+    <div class="chart-grid">
+
+        <!-- INSIGHTS -->
+        <div class="chart-box">
+            <h3>Financial Insights</h3>
+            <div class="insight-box">
+                <ul id="insights"></ul>
+            </div>
+        </div>
+
+        <!-- TRANSACTIONS -->
+        <div class="chart-box">
+            <h3>Transactions</h3>
+            <table id="txnTable">
+                <tr>
+                    <th>Type</th>
+                    <th>Party</th>
+                    <th>Item</th>
+                    <th>Amount</th>
+                    <th>Date</th>
+                </tr>
+            </table>
+        </div>
+
+    </div>
+
+    <!-- 🔥 INVOICE SECTION -->
+    <div class="chart-box">
+        <h3>Invoices</h3>
+
+        <table id="invoiceTable">
+            <tr>
+                <th>Invoice No</th>
+                <th>Customer</th>
+                <th>Date</th>
+                <th>Total</th>
+                <th>Items</th>
+            </tr>
+        </table>
+    </div>
+
+</div>
+</div>
+
+<script src="script.js"></script>
+
+<script>
+
+// ================= LOAD FINANCE =================
+function loadFI(data = transactions) {
+
+    let { revenue, expense } = getRevenueExpense();
+    let profit = revenue - expense;
+
+    document.getElementById("cash").innerText = "₹" + cash;
+    document.getElementById("revenue").innerText = "₹" + revenue;
+    document.getElementById("expense").innerText = "₹" + expense;
+    document.getElementById("profit").innerText = "₹" + profit;
+
+    // Insights
+    let list = document.getElementById("insights");
+    list.innerHTML = "";
+
+    generateInsights().forEach(i => {
+        list.innerHTML += `<li>${i}</li>`;
+    });
+
+    // 🔹 Transactions Table
+    let table = document.getElementById("txnTable");
+
+    table.innerHTML = `
+        <tr>
+            <th>Type</th>
+            <th>Party</th>
+            <th>Item</th>
+            <th>Amount</th>
+            <th>Date</th>
+        </tr>
+    `;
+
+    if (data.length === 0) {
+        table.innerHTML += `<tr><td colspan="5">No transactions found</td></tr>`;
+    } else {
+        data.forEach(t => {
+            table.innerHTML += `
+            <tr>
+                <td>${t.type}</td>
+                <td>${t.party || "-"}</td>
+                <td>${t.item || "-"}</td>
+                <td>₹${t.amount}</td>
+                <td>${t.date || "N/A"}</td>
+            </tr>`;
+        });
+    }
+
+    // 🔥 Invoice Table
+    loadInvoices();
+}
+
+// ================= LOAD INVOICES =================
+function loadInvoices() {
+    let table = document.getElementById("invoiceTable");
+
+    table.innerHTML = `
+        <tr>
+            <th>Invoice No</th>
+            <th>Customer</th>
+            <th>Date</th>
+            <th>Total</th>
+            <th>Items</th>
+        </tr>
+    `;
+
+    if (!invoices || invoices.length === 0) {
+        table.innerHTML += `<tr><td colspan="5">No invoices</td></tr>`;
+        return;
+    }
+
+    invoices.forEach(inv => {
+        let items = inv.items.map(i => i.name + " (" + i.qty + ")").join(", ");
+
+        table.innerHTML += `
+        <tr>
+            <td>${inv.invoiceNo}</td>
+            <td>${inv.customer}</td>
+            <td>${inv.date}</td>
+            <td>₹${inv.total}</td>
+            <td>${items}</td>
+        </tr>`;
+    });
+}
+
+// ================= SEARCH =================
+function filterTable() {
+    let val = document.getElementById("search").value.toLowerCase();
+
+    let filtered = transactions.filter(t =>
+        (t.type + t.party + t.item + t.amount + t.date)
+        .toLowerCase()
+        .includes(val)
+    );
+
+    loadFI(filtered);
+}
+
+// ================= DATE FILTER =================
+function filterByDate() {
+    let date = document.getElementById("dateFilter").value;
+
+    if (!date) {
+        loadFI(transactions);
+        return;
+    }
+
+    let filtered = transactions.filter(t =>
+        t.date && t.date.includes(date)
+    );
+
+    loadFI(filtered);
+}
+
+// ================= LOGOUT =================
+function logout() {
+    localStorage.removeItem("loggedIn");
+    window.location.href = "login.html";
+}
+
+// Init
+loadFI();
+
+</script>
+
+</body>
+</html>
